@@ -3,16 +3,11 @@
 import {
   Alert,
   Badge,
-  Box,
   Button,
-  Card,
-  Container,
   FileButton,
   Group,
   Modal,
   Pill,
-  Progress,
-  SimpleGrid,
   Stack,
   Table,
   Text,
@@ -166,137 +161,112 @@ export default function HomePage() {
   const fill = slot ? Math.min(100, (used / slot) * 100) : 0
 
   return (
-    <Container size="lg" py="xl" className="page-shell" style={{ paddingBottom: 460 }}>
+    <main className="page-shell">
       <Transition mounted transition="fade" duration={280}>
         {(styles) => (
-          <Stack gap="lg" style={styles}>
-            <Group justify="space-between" align="flex-start">
+          <div style={styles}>
+            <header className="topbar">
               <div>
                 <Title order={2}>پیام‌گروه</Title>
-                <Text c="dimmed" size="sm" mt={4}>
-                  ارسال یک پیام به چند شماره
-                </Text>
+                <p className="hint">ارسال یک پیام به چند شماره</p>
               </div>
-              <Badge variant="light" color="gray" size="xl" radius="sm">
-                اعتبار {credit == null ? '—' : `${fa(credit)} ریال`}
-              </Badge>
-            </Group>
+              <div className="credit">اعتبار {credit == null ? '—' : `${fa(credit)} ریال`}</div>
+            </header>
 
-            <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
-              <Card withBorder padding="lg" radius="md">
-                <Stack gap="md">
-                  <div>
-                    <Title order={4}>گیرنده‌ها</Title>
-                    <Text c="dimmed" size="sm" mt={6}>
-                      شماره را دستی وارد کنید یا از فایل اکسل بخوانید.
-                    </Text>
-                  </div>
+            <section className="layout">
+              <div className="panel">
+                <h2>گیرنده‌ها</h2>
+                <p className="hint">شماره را دستی وارد کنید یا از فایل اکسل بخوانید.</p>
 
+                <div style={{ marginTop: 14 }}>
                   <Textarea
-                    className="ltr-field"
+                    className="phones-field"
                     label="فهرست شماره‌ها"
-                    minRows={6}
                     autosize
+                    minRows={6}
+                    maxRows={8}
                     value={raw}
                     onChange={(event) => setRaw(event.currentTarget.value)}
                     placeholder="09121234567"
+                    onBlur={(event) => {
+                      event.currentTarget.scrollTop = 0
+                    }}
                   />
+                </div>
 
-                  <Group gap="xs">
+                <div className="actions">
+                  <div className="excel-action">
                     <FileButton resetRef={resetFile} onChange={onExcel} accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
                       {(props) => (
-                        <Button {...props} variant="white" c="#111113">
+                        <Button {...props} className="btn-secondary">
                           انتخاب فایل اکسل
                         </Button>
                       )}
                     </FileButton>
-                    <Button variant="default" onClick={() => setRaw(parsed.valid.join('\n'))}>
-                      فقط معتبرها
-                    </Button>
-                    <Button
-                      variant="subtle"
-                      color="gray"
-                      onClick={() => {
-                        setRaw('')
-                        setFileName('')
-                        setNotice('')
-                      }}
-                    >
-                      پاک کردن
-                    </Button>
-                  </Group>
-
-                  {fileName && (
-                    <Text size="sm" c="dimmed">
-                      فایل: {fileName}
-                    </Text>
-                  )}
-
-                  <SimpleGrid cols={3}>
-                    <Card withBorder padding="sm" radius="md">
-                      <Text size="xs" c="dimmed">
-                        معتبر
-                      </Text>
-                      <Text fw={600}>{fa(parsed.valid.length)}</Text>
-                    </Card>
-                    <Card withBorder padding="sm" radius="md">
-                      <Text size="xs" c="dimmed">
-                        نامعتبر
-                      </Text>
-                      <Text fw={600}>{fa(parsed.invalid.length)}</Text>
-                    </Card>
-                    <Card withBorder padding="sm" radius="md">
-                      <Text size="xs" c="dimmed">
-                        تکراری
-                      </Text>
-                      <Text fw={600}>{fa(parsed.duplicates.length)}</Text>
-                    </Card>
-                  </SimpleGrid>
-
-                  <Group gap={8}>
-                    {parsed.valid.map((phone) => (
-                      <Pill key={phone} withRemoveButton onRemove={() => removePhone(phone)}>
-                        {phone}
-                      </Pill>
-                    ))}
-                    {parsed.invalid.map((phone, index) => (
-                      <Badge
-                        key={`${phone}-${index}`}
-                        color="red"
-                        variant="light"
-                        styles={{ root: { color: '#fecaca', background: '#3f1212' } }}
-                      >
-                        {phone}
-                      </Badge>
-                    ))}
-                  </Group>
-                </Stack>
-              </Card>
-
-              <Card withBorder padding="lg" radius="md">
-                <Stack gap="md">
-                  <div>
-                    <Title order={4}>پیش‌نمایش</Title>
-                    <Text c="dimmed" size="sm" mt={6}>
-                      متن و خط فرستنده از نوار پایین صفحه تنظیم می‌شود.
-                    </Text>
                   </div>
-                  <Card withBorder padding="md" radius="md" bg="dark.6">
-                    <Text className="phone-preview">{message.trim() || 'متن پیام اینجا دیده می‌شود'}</Text>
-                    <Text size="xs" c="dimmed" mt="sm">
-                      {sender.trim() || 'خط پیش‌فرض حساب'}
-                    </Text>
-                  </Card>
-                </Stack>
-              </Card>
-            </SimpleGrid>
+                  <Button className="btn-secondary" onClick={() => setRaw(parsed.valid.join('\n'))}>
+                    فقط معتبرها
+                  </Button>
+                  <Button
+                    className="btn-secondary"
+                    onClick={() => {
+                      setRaw('')
+                      setFileName('')
+                      setNotice('')
+                    }}
+                  >
+                    پاک کردن
+                  </Button>
+                </div>
+
+                {fileName && <p className="hint">فایل: {fileName}</p>}
+
+                <div className="stats">
+                  <div className="stat">
+                    <span>معتبر</span>
+                    <b>{fa(parsed.valid.length)}</b>
+                  </div>
+                  <div className="stat">
+                    <span>نامعتبر</span>
+                    <b>{fa(parsed.invalid.length)}</b>
+                  </div>
+                  <div className="stat">
+                    <span>تکراری</span>
+                    <b>{fa(parsed.duplicates.length)}</b>
+                  </div>
+                </div>
+
+                <div className="chips">
+                  {parsed.valid.map((phone) => (
+                    <Pill key={phone} withRemoveButton onRemove={() => removePhone(phone)}>
+                      {phone}
+                    </Pill>
+                  ))}
+                  {parsed.invalid.map((phone, index) => (
+                    <Badge
+                      key={`${phone}-${index}`}
+                      styles={{ root: { color: '#fecaca', background: '#3f1212', minHeight: 34 } }}
+                    >
+                      {phone}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+
+              <div className="panel preview">
+                <h2>پیش‌نمایش</h2>
+                <p className="hint">متن و خط فرستنده از نوار پایین صفحه تنظیم می‌شود.</p>
+                <div className="preview-box">
+                  <div className="phone-preview">{message.trim() || 'متن پیام اینجا دیده می‌شود'}</div>
+                  <div className="preview-sender">{sender.trim() || 'خط پیش‌فرض حساب'}</div>
+                </div>
+              </div>
+            </section>
 
             {entries.length > 0 && (
-              <Card withBorder padding="lg" radius="md" ref={resultsBox}>
-                <Title order={4} mb="md">
-                  نتیجه ارسال
-                </Title>
-                <Table className="results-table" striped highlightOnHover>
+              <div className="panel results" ref={resultsBox}>
+                <h2>نتیجه ارسال</h2>
+                <Table className="results-table" mt="md" striped highlightOnHover>
                   <Table.Thead>
                     <Table.Tr>
                       <Table.Th>شماره</Table.Th>
@@ -314,62 +284,62 @@ export default function HomePage() {
                     ))}
                   </Table.Tbody>
                 </Table>
-              </Card>
+              </div>
             )}
-          </Stack>
+          </div>
         )}
       </Transition>
 
       <div className="dock-spacer" aria-hidden="true" />
 
-      <Box className="send-dock">
-        <Card withBorder padding="md" radius="md" bg="dark.7">
-          <Stack gap="sm">
-            {notice && (
-              <Alert color="gray" withCloseButton onClose={() => setNotice('')}>
-                {notice}
-              </Alert>
-            )}
-            {error && (
-              <Alert color="red" withCloseButton onClose={() => setError('')}>
-                {error}
-              </Alert>
-            )}
-            <Textarea
-              label="پیام"
-              minRows={2}
-              maxRows={4}
-              autosize
-              maxLength={1800}
-              value={message}
-              onChange={(event) => setMessage(event.currentTarget.value)}
-              placeholder="سلام، کلاس فردا ساعت ۱۰ برگزار می‌شود."
+      <div className="send-dock">
+        <div className="dock-card">
+          {notice && (
+            <Alert color="gray" withCloseButton onClose={() => setNotice('')} mb="sm">
+              {notice}
+            </Alert>
+          )}
+          {error && (
+            <Alert color="red" withCloseButton onClose={() => setError('')} mb="sm">
+              {error}
+            </Alert>
+          )}
+          <Textarea
+            label="پیام"
+            minRows={1}
+            maxRows={3}
+            autosize
+            maxLength={1800}
+            value={message}
+            onChange={(event) => setMessage(event.currentTarget.value)}
+            placeholder="سلام، کلاس فردا ساعت ۱۰ برگزار می‌شود."
+          />
+          <div className="dock-meta">
+            <span>
+              {fa(parts.len)} نویسه، {fa(parts.parts || 0)} پیامک {parts.persian ? 'فارسی' : 'لاتین'}
+            </span>
+            <span>
+              {fa(parsed.valid.length)} گیرنده آماده
+              {parsed.valid.length > 200 ? '، ارسال در چند دسته' : ''}
+            </span>
+          </div>
+          <div className="meter" aria-hidden="true">
+            <span style={{ width: `${fill}%` }} />
+          </div>
+          <div className="dock-actions">
+            <TextInput
+              className="ltr-field"
+              label="خط فرستنده"
+              value={sender}
+              onChange={(event) => setSender(event.currentTarget.value)}
+              placeholder="اختیاری"
             />
-            <Group justify="space-between">
-              <Text size="sm" c="dimmed">
-                {fa(parts.len)} نویسه، {fa(parts.parts || 0)} پیامک {parts.persian ? 'فارسی' : 'لاتین'}
-              </Text>
-              <Text size="sm" c="dimmed">
-                {fa(parsed.valid.length)} گیرنده آماده
-                {parsed.valid.length > 200 ? '، ارسال در چند دسته' : ''}
-              </Text>
-            </Group>
-            <Progress value={fill} size="sm" radius="xl" />
-            <div className="dock-actions">
-              <TextInput
-                className="ltr-field"
-                label="خط فرستنده"
-                value={sender}
-                onChange={(event) => setSender(event.currentTarget.value)}
-                placeholder="اختیاری"
-              />
-              <Button className="dock-send" variant="white" c="#111113" disabled={!canSend} loading={busy} onClick={() => setConfirm(true)}>
-                ارسال گروهی
-              </Button>
-            </div>
-          </Stack>
-        </Card>
-      </Box>
+            <Button className="dock-send btn-primary" disabled={!canSend} loading={busy} onClick={() => setConfirm(true)}>
+              ارسال گروهی
+            </Button>
+          </div>
+        </div>
+      </div>
 
       <Modal opened={confirm} onClose={() => setConfirm(false)} title="ارسال انجام شود؟" centered>
         <Stack>
@@ -378,15 +348,15 @@ export default function HomePage() {
             می‌شود.
           </Text>
           <Group justify="flex-end">
-            <Button variant="default" onClick={() => setConfirm(false)}>
+            <Button className="btn-secondary" onClick={() => setConfirm(false)}>
               انصراف
             </Button>
-            <Button variant="white" c="#111113" onClick={sendNow}>
+            <Button className="btn-primary" onClick={sendNow}>
               بله، بفرست
             </Button>
           </Group>
         </Stack>
       </Modal>
-    </Container>
+    </main>
   )
 }
