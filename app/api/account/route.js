@@ -2,10 +2,7 @@ import { callKavenegar, hasApiKey } from '../../../lib/kavenegar'
 
 export async function GET() {
   if (!hasApiKey()) {
-    return Response.json({
-      sample: true,
-      remaincredit: 1250000
-    })
+    return Response.json({ error: 'کلید کاوه‌نگار در دسترس نیست' }, { status: 503 })
   }
 
   try {
@@ -19,7 +16,6 @@ export async function GET() {
     }
 
     return Response.json({
-      sample: false,
       remaincredit: result.data.entries.remaincredit
     })
   } catch {

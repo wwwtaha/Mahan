@@ -16,6 +16,42 @@ body {
   word-break: break-word;
 }
 
+.dock-spacer {
+  height: 440px;
+}
+
+.dock-actions {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.dock-actions .mantine-TextInput-root,
+.dock-actions .ltr-field {
+  flex: 1;
+}
+
+@media (max-width: 48em) {
+  .dock-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .dock-send {
+    width: 100%;
+  }
+}
+
+.send-dock {
+  position: fixed;
+  right: 16px;
+  left: 16px;
+  bottom: 16px;
+  z-index: 20;
+  max-width: 1120px;
+  margin: 0 auto;
+}
+
 @media (max-width: 48em) {
   .results-table thead {
     display: none;

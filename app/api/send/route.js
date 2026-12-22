@@ -72,21 +72,7 @@ export async function POST(req) {
   }
 
   if (!hasApiKey()) {
-    const now = Math.floor(Date.now() / 1000)
-    return Response.json({
-      sample: true,
-      parts: parts.parts,
-      entries: phones.map((phone, index) => ({
-        messageid: 900000 + index,
-        receptor: phone,
-        message,
-        sender: sender || '1000',
-        status: 1,
-        statustext: 'نمونه — ارسال واقعی انجام نشد',
-        date: now,
-        cost: parts.parts * 120
-      }))
-    })
+    return Response.json({ error: 'کلید کاوه‌نگار در دسترس نیست' }, { status: 503 })
   }
 
   try {
@@ -110,7 +96,6 @@ export async function POST(req) {
     }
 
     return Response.json({
-      sample: false,
       parts: parts.parts,
       entries
     })
