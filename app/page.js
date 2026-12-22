@@ -1,9 +1,32 @@
 'use client'
 
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Container,
+  FileButton,
+  Group,
+  Modal,
+  Pill,
+  Progress,
+  SimpleGrid,
+  Stack,
+  Table,
+  Text,
+  Textarea,
+  TextInput,
+  Title,
+  Transition
+} from '@mantine/core'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import readXlsxFile from 'read-excel-file/browser'
+import { phoneTokensFromSheets } from '../lib/excel'
 import { isMobile, normalizePhone, parsePhones, smsParts } from '../lib/phones'
 
 const SAMPLE = '09121234567\n09129876543\n09351230000\n+989121110000\n12345'
+const MAX_RECIPIENTS = 1000
 
 function fa(value) {
   return Number(value || 0).toLocaleString('fa-IR')
@@ -17,16 +40,21 @@ export default function HomePage() {
   const [sample, setSample] = useState(false)
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState(false)
-  const [toast, setToast] = useState('')
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [fileName, setFileName] = useState('')
   const [entries, setEntries] = useState([])
-  const confirmBtn = useRef(null)
-  const dialogBox = useRef(null)
+  const resetFile = useRef(null)
   const resultsBox = useRef(null)
 
   const parsed = useMemo(() => parsePhones(raw), [raw])
   const parts = useMemo(() => smsParts(message), [message])
-  const canSend = parsed.valid.length > 0 && parsed.valid.length <= 200 && message.trim().length > 0 && message.length <= 1800 && !busy
+  const canSend =
+    parsed.valid.length > 0 &&
+    parsed.valid.length <= MAX_RECIPIENTS &&
+    message.trim().length > 0 &&
+    message.length <= 1800 &&
+    !busy
 
   useEffect(() => {
     fetch('/api/account')
@@ -38,34 +66,6 @@ export default function HomePage() {
       })
       .catch(() => {})
   }, [])
-
-  useEffect(() => {
-    if (!toast) return
-    const id = setTimeout(() => setToast(''), 2800)
-    return () => clearTimeout(id)
-  }, [toast])
-
-  useEffect(() => {
-    if (!confirm) return
-    confirmBtn.current?.focus()
-    function onKey(event) {
-      if (event.key === 'Escape') setConfirm(false)
-      if (event.key !== 'Tab' || !dialogBox.current) return
-      const items = [...dialogBox.current.querySelectorAll('button')]
-      if (!items.length) return
-      const first = items[0]
-      const last = items[items.length - 1]
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault()
-        last.focus()
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault()
-        first.focus()
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [confirm])
 
   useEffect(() => {
     if (!entries.length) return
@@ -93,6 +93,47 @@ export default function HomePage() {
     )
   }
 
+  async function onExcel(file) {
+    setError('')
+    setNotice('')
+    if (!file) return
+
+    if (file.size > 2 * 1024 * 1024) {
+      setFileName('')
+      setError('حجم فایل اکسل باید کمتر از ۲ مگابایت باشد')
+      resetFile.current?.()
+      return
+    }
+
+    try {
+      const sheets = await readXlsxFile(file)
+      const tokens = phoneTokensFromSheets(sheets).map((token) => {
+        const phone = normalizePhone(token)
+        return isMobile(phone) ? phone : token
+      })
+      setFileName(file.name)
+      setEntries([])
+
+      if (!tokens.length) {
+        setError('در این فایل شماره‌ای پیدا نشد')
+        return
+      }
+
+      const found = parsePhones(tokens.join('\n'))
+      setRaw(tokens.join('\n'))
+      setNotice(
+        `${fa(found.valid.length)} شماره معتبر در فهرست است` +
+          (found.invalid.length ? `، ${fa(found.invalid.length)} نامعتبر` : '') +
+          (found.duplicates.length ? `، ${fa(found.duplicates.length)} تکراری` : '')
+      )
+    } catch {
+      setFileName('')
+      setError('خواندن فایل اکسل انجام نشد. فایل باید با پسوند xlsx باشد')
+    } finally {
+      resetFile.current?.()
+    }
+  }
+
   async function sendNow() {
     setConfirm(false)
     setBusy(true)
@@ -116,7 +157,7 @@ export default function HomePage() {
       }
       setEntries(data.entries || [])
       setSample(Boolean(data.sample))
-      setToast(data.sample ? 'ارسال نمونه انجام شد' : 'پیامک‌ها به صف ارسال رفتند')
+      setNotice(data.sample ? 'ارسال نمونه انجام شد' : 'پیامک‌ها به صف ارسال رفتند')
     } catch {
       setError('ارتباط برقرار نشد')
     } finally {
@@ -129,186 +170,250 @@ export default function HomePage() {
   const fill = slot ? Math.min(100, (used / slot) * 100) : 0
 
   return (
-    <main className="page">
-      <header className="top">
-        <div className="brand">
-          <div className="mark" aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-              <path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7A2.5 2.5 0 0 1 17.5 16H9l-4 3.2V6.5Z" stroke="white" strokeWidth="1.8" />
-            </svg>
-          </div>
-          <div>
-            <h1>پیام‌گروه</h1>
-            <p>ارسال یک پیام به چند شماره، با کاوه‌نگار</p>
-          </div>
-        </div>
-        <div className="credit" title="اعتبار باقی‌مانده">
-          <span className={`dot ${sample ? '' : 'on'}`} />
-          <span>اعتبار</span>
-          <strong>{credit == null ? '—' : `${fa(credit)} ریال`}</strong>
-        </div>
-      </header>
-
-      {sample && (
-        <div className="banner">حالت نمونه فعال است. تا وقتی کلید کاوه‌نگار روی سرور نباشد، ارسال واقعی انجام نمی‌شود.</div>
-      )}
-
-      <section className="grid">
-        <div className="card">
-          <h2>گیرنده‌ها</h2>
-          <p className="hint">شماره‌ها را با خط جدید، فاصله یا ویرگول جدا کنید. شماره‌های تکراری و نامعتبر جدا می‌شوند.</p>
-          <label htmlFor="phones">فهرست شماره‌ها</label>
-          <textarea
-            id="phones"
-            dir="ltr"
-            value={raw}
-            onChange={(e) => setRaw(e.target.value)}
-            placeholder="09121234567&#10;09129876543"
-          />
-          <div className="row">
-            <button className="btn" type="button" onClick={() => setRaw(SAMPLE)}>
-              شماره‌های نمونه
-            </button>
-            <button className="btn ghost" type="button" onClick={() => setRaw(parsed.valid.join('\n'))}>
-              فقط معتبرها
-            </button>
-            <button className="btn ghost" type="button" onClick={() => setRaw('')}>
-              پاک کردن
-            </button>
-          </div>
-
-          <div className="stats">
-            <div className="stat">
-              <span>معتبر</span>
-              <b>{fa(parsed.valid.length)}</b>
-            </div>
-            <div className="stat">
-              <span>نامعتبر</span>
-              <b>{fa(parsed.invalid.length)}</b>
-            </div>
-            <div className="stat">
-              <span>تکراری</span>
-              <b>{fa(parsed.duplicates.length)}</b>
-            </div>
-          </div>
-
-          <div className="chips">
-            {parsed.valid.map((phone) => (
-              <button className="chip" type="button" key={phone} onClick={() => removePhone(phone)}>
-                {phone}
-                <i>×</i>
-              </button>
-            ))}
-            {parsed.invalid.map((phone, index) => (
-              <span className="chip bad" key={`${phone}-${index}`}>
-                {phone}
-              </span>
-            ))}
-          </div>
-        </div>
-
-        <div className="side">
-          <div className="card">
-            <h2>متن پیام</h2>
-            <p className="hint">اگر حتی یک حرف فارسی در متن باشد، پیامک فارسی حساب می‌شود.</p>
-            <label htmlFor="message">پیام</label>
-            <textarea
-              id="message"
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              placeholder="سلام، کلاس فردا ساعت ۱۰ برگزار می‌شود."
-              maxLength={1800}
-            />
-            <div className="meter">
-              <span>{fa(parts.len)} نویسه</span>
-              <span>
-                {fa(parts.parts || 0)} پیامک {parts.persian ? 'فارسی' : 'لاتین'}
-              </span>
-            </div>
-            <div className="bar" aria-hidden="true">
-              <span style={{ width: `${fill}%` }} />
-            </div>
-
-            <div style={{ height: 14 }} />
-            <label htmlFor="sender">خط فرستنده</label>
-            <input
-              id="sender"
-              type="text"
-              dir="ltr"
-              inputMode="numeric"
-              value={sender}
-              onChange={(e) => setSender(e.target.value)}
-              placeholder="اختیاری، مثلاً ۱۰۰۰۴۳۴۶"
-            />
-
-            <div className="phone">
-              <div className="phone-top" />
-              <div className="bubble" key={message || 'empty'}>
-                {message.trim() || 'پیش‌نمایش پیام اینجا دیده می‌شود'}
+    <Container size="lg" py="xl">
+      <Transition mounted transition="fade" duration={280}>
+        {(styles) => (
+          <Stack gap="lg" style={styles}>
+            <Group justify="space-between" align="flex-start">
+              <div>
+                <Title order={2}>پیام‌گروه</Title>
+                <Text c="dimmed" size="sm" mt={4}>
+                  ارسال یک پیام به چند شماره
+                </Text>
               </div>
-              <small>{sender.trim() || 'خط پیش‌فرض حساب'}</small>
-            </div>
-          </div>
-        </div>
-      </section>
+              <Badge variant="light" color="gray" size="xl" radius="sm">
+                اعتبار {credit == null ? '—' : `${fa(credit)} ریال`}
+              </Badge>
+            </Group>
 
-      <div className="sendbar">
-        <div>
-          <strong>{fa(parsed.valid.length)}</strong> گیرنده آماده
-          {parsed.valid.length > 200 ? ' — سقف هر ارسال ۲۰۰ شماره است' : ''}
-        </div>
-        <button className={`send ${busy ? 'busy' : ''}`} type="button" disabled={!canSend} onClick={() => setConfirm(true)}>
-          {busy ? 'در حال ارسال...' : 'ارسال گروهی'}
-        </button>
-      </div>
+            {sample && (
+              <Alert color="gray" title="حالت نمونه">
+                کلید کاوه‌نگار روی سرور نیست. ارسال واقعی انجام نمی‌شود.
+              </Alert>
+            )}
 
-      {error && <div className="banner error">{error}</div>}
+            <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
+              <Card withBorder padding="lg" radius="md">
+                <Stack gap="md">
+                  <div>
+                    <Title order={4}>گیرنده‌ها</Title>
+                    <Text c="dimmed" size="sm" mt={6}>
+                      شماره را دستی وارد کنید یا از فایل اکسل بخوانید.
+                    </Text>
+                  </div>
 
-      {entries.length > 0 && (
-        <section className="card results" ref={resultsBox}>
-          <h2>نتیجه ارسال</h2>
-          <table>
-            <thead>
-              <tr>
-                <th>شماره</th>
-                <th>وضعیت</th>
-                <th>هزینه</th>
-              </tr>
-            </thead>
-            <tbody>
-              {entries.map((item) => (
-                <tr key={`${item.messageid}-${item.receptor}`}>
-                  <td>{item.receptor}</td>
-                  <td className="ok">{item.statustext}</td>
-                  <td>{fa(item.cost)} ریال</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      )}
+                  <Textarea
+                    className="ltr-field"
+                    label="فهرست شماره‌ها"
+                    minRows={6}
+                    autosize
+                    value={raw}
+                    onChange={(event) => setRaw(event.currentTarget.value)}
+                    placeholder="09121234567"
+                  />
 
-      {confirm && (
-        <div className="overlay" onClick={() => setConfirm(false)}>
-          <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="confirm-title" ref={dialogBox} onClick={(e) => e.stopPropagation()}>
-            <h3 id="confirm-title">ارسال انجام شود؟</h3>
-            <p>
-              این پیام برای {fa(parsed.valid.length)} شماره فرستاده می‌شود و حدود {fa(parts.parts * parsed.valid.length)} پیامک حساب می‌شود.
-              {sample ? ' الان حالت نمونه است و پیام واقعی نمی‌رود.' : ''}
-            </p>
-            <div className="row">
-              <button className="send" type="button" ref={confirmBtn} onClick={sendNow}>
-                بله، بفرست
-              </button>
-              <button className="btn ghost" type="button" onClick={() => setConfirm(false)}>
-                انصراف
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+                  <Group gap="xs">
+                    <FileButton resetRef={resetFile} onChange={onExcel} accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+                      {(props) => (
+                        <Button {...props} variant="white" c="#111113">
+                          انتخاب فایل اکسل
+                        </Button>
+                      )}
+                    </FileButton>
+                    <Button variant="light" color="gray" onClick={() => setRaw(SAMPLE)}>
+                      شماره‌های نمونه
+                    </Button>
+                    <Button variant="default" onClick={() => setRaw(parsed.valid.join('\n'))}>
+                      فقط معتبرها
+                    </Button>
+                    <Button
+                      variant="subtle"
+                      color="gray"
+                      onClick={() => {
+                        setRaw('')
+                        setFileName('')
+                        setNotice('')
+                      }}
+                    >
+                      پاک کردن
+                    </Button>
+                  </Group>
 
-      {toast && <div className="toast">{toast}</div>}
-    </main>
+                  {fileName && (
+                    <Text size="sm" c="dimmed">
+                      فایل: {fileName}
+                    </Text>
+                  )}
+
+                  <SimpleGrid cols={3}>
+                    <Card withBorder padding="sm" radius="md">
+                      <Text size="xs" c="dimmed">
+                        معتبر
+                      </Text>
+                      <Text fw={600}>{fa(parsed.valid.length)}</Text>
+                    </Card>
+                    <Card withBorder padding="sm" radius="md">
+                      <Text size="xs" c="dimmed">
+                        نامعتبر
+                      </Text>
+                      <Text fw={600}>{fa(parsed.invalid.length)}</Text>
+                    </Card>
+                    <Card withBorder padding="sm" radius="md">
+                      <Text size="xs" c="dimmed">
+                        تکراری
+                      </Text>
+                      <Text fw={600}>{fa(parsed.duplicates.length)}</Text>
+                    </Card>
+                  </SimpleGrid>
+
+                  <Group gap={8}>
+                    {parsed.valid.map((phone) => (
+                      <Pill key={phone} withRemoveButton onRemove={() => removePhone(phone)}>
+                        {phone}
+                      </Pill>
+                    ))}
+                    {parsed.invalid.map((phone, index) => (
+                      <Badge
+                        key={`${phone}-${index}`}
+                        color="red"
+                        variant="light"
+                        styles={{ root: { color: '#fecaca', background: '#3f1212' } }}
+                      >
+                        {phone}
+                      </Badge>
+                    ))}
+                  </Group>
+                </Stack>
+              </Card>
+
+              <Card withBorder padding="lg" radius="md">
+                <Stack gap="md">
+                  <div>
+                    <Title order={4}>متن پیام</Title>
+                    <Text c="dimmed" size="sm" mt={6}>
+                      اگر حتی یک حرف فارسی باشد، پیامک فارسی حساب می‌شود.
+                    </Text>
+                  </div>
+
+                  <Textarea
+                    label="پیام"
+                    minRows={6}
+                    autosize
+                    maxLength={1800}
+                    value={message}
+                    onChange={(event) => setMessage(event.currentTarget.value)}
+                    placeholder="سلام، کلاس فردا ساعت ۱۰ برگزار می‌شود."
+                  />
+
+                  <Group justify="space-between">
+                    <Text size="sm" c="dimmed">
+                      {fa(parts.len)} نویسه
+                    </Text>
+                    <Text size="sm" c="dimmed">
+                      {fa(parts.parts || 0)} پیامک {parts.persian ? 'فارسی' : 'لاتین'}
+                    </Text>
+                  </Group>
+                  <Progress value={fill} size="sm" radius="xl" />
+
+                  <TextInput
+                    className="ltr-field"
+                    label="خط فرستنده"
+                    value={sender}
+                    onChange={(event) => setSender(event.currentTarget.value)}
+                    placeholder="اختیاری"
+                  />
+
+                  <Card withBorder padding="md" radius="md" bg="dark.6">
+                    <Text size="xs" c="dimmed" mb={8}>
+                      پیش‌نمایش
+                    </Text>
+                    <Text className="phone-preview">{message.trim() || 'متن پیام اینجا دیده می‌شود'}</Text>
+                    <Text size="xs" c="dimmed" mt="sm">
+                      {sender.trim() || 'خط پیش‌فرض حساب'}
+                    </Text>
+                  </Card>
+                </Stack>
+              </Card>
+            </SimpleGrid>
+
+            <Card withBorder padding="md" radius="md" hiddenFrom="sm" pos="sticky" bottom={12} style={{ zIndex: 5 }}>
+              <Stack gap="sm">
+                <Text>{fa(parsed.valid.length)} گیرنده آماده</Text>
+                <Button variant="white" c="#111113" fullWidth disabled={!canSend} loading={busy} onClick={() => setConfirm(true)}>
+                  ارسال گروهی
+                </Button>
+              </Stack>
+            </Card>
+            <Card withBorder padding="md" radius="md" visibleFrom="sm">
+              <Group justify="space-between">
+                <Text>
+                  {fa(parsed.valid.length)} گیرنده آماده
+                  {parsed.valid.length > 200 ? '، ارسال در چند دسته انجام می‌شود' : ''}
+                  {parsed.valid.length > MAX_RECIPIENTS ? '، سقف ۱۰۰۰ شماره است' : ''}
+                </Text>
+                <Button variant="white" c="#111113" disabled={!canSend} loading={busy} onClick={() => setConfirm(true)}>
+                  ارسال گروهی
+                </Button>
+              </Group>
+            </Card>
+
+            {notice && (
+              <Alert color="gray" withCloseButton onClose={() => setNotice('')}>
+                {notice}
+              </Alert>
+            )}
+            {error && (
+              <Alert color="red" withCloseButton onClose={() => setError('')}>
+                {error}
+              </Alert>
+            )}
+
+            {entries.length > 0 && (
+              <Card withBorder padding="lg" radius="md" ref={resultsBox}>
+                <Title order={4} mb="md">
+                  نتیجه ارسال
+                </Title>
+                <Table className="results-table" striped highlightOnHover>
+                  <Table.Thead>
+                    <Table.Tr>
+                      <Table.Th>شماره</Table.Th>
+                      <Table.Th>وضعیت</Table.Th>
+                      <Table.Th>هزینه</Table.Th>
+                    </Table.Tr>
+                  </Table.Thead>
+                  <Table.Tbody>
+                    {entries.map((item) => (
+                      <Table.Tr key={`${item.messageid}-${item.receptor}`}>
+                        <Table.Td>{item.receptor}</Table.Td>
+                        <Table.Td>{item.statustext}</Table.Td>
+                        <Table.Td>{fa(item.cost)} ریال</Table.Td>
+                      </Table.Tr>
+                    ))}
+                  </Table.Tbody>
+                </Table>
+              </Card>
+            )}
+          </Stack>
+        )}
+      </Transition>
+
+      <Modal opened={confirm} onClose={() => setConfirm(false)} title="ارسال انجام شود؟" centered>
+        <Stack>
+          <Text c="dimmed">
+            این پیام برای {fa(parsed.valid.length)} شماره فرستاده می‌شود و حدود {fa(parts.parts * parsed.valid.length)} پیامک حساب
+            می‌شود.
+            {sample ? ' الان حالت نمونه است و پیام واقعی نمی‌رود.' : ''}
+          </Text>
+          <Group justify="flex-end">
+            <Button variant="default" onClick={() => setConfirm(false)}>
+              انصراف
+            </Button>
+            <Button variant="white" c="#111113" onClick={sendNow}>
+              بله، بفرست
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+    </Container>
   )
 }

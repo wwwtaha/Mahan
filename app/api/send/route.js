@@ -61,11 +61,15 @@ export async function POST(req) {
     return Response.json({ error: 'حداقل یک شماره موبایل معتبر لازم است' }, { status: 400 })
   }
 
-  if (phones.length > 200) {
-    return Response.json({ error: 'در هر ارسال حداکثر ۲۰۰ شماره مجاز است' }, { status: 400 })
+  if (phones.length > 1000) {
+    return Response.json({ error: 'در هر ارسال حداکثر ۱۰۰۰ شماره مجاز است' }, { status: 400 })
   }
 
   const parts = smsParts(message)
+  const chunks = []
+  for (let i = 0; i < phones.length; i += 200) {
+    chunks.push(phones.slice(i, i + 200))
+  }
 
   if (!hasApiKey()) {
     const now = Math.floor(Date.now() / 1000)
@@ -86,24 +90,29 @@ export async function POST(req) {
   }
 
   try {
-    const result = await callKavenegar('sms/send.json', {
-      receptor: phones.join(','),
-      message,
-      sender
-    })
+    const entries = []
+    for (const chunk of chunks) {
+      const result = await callKavenegar('sms/send.json', {
+        receptor: chunk.join(','),
+        message,
+        sender
+      })
 
-    const status = result.data?.return?.status
-    if (status !== 200) {
-      return Response.json(
-        { error: result.data?.return?.message || 'ارسال انجام نشد' },
-        { status: 400 }
-      )
+      const status = result.data?.return?.status
+      if (status !== 200) {
+        return Response.json(
+          { error: result.data?.return?.message || 'ارسال انجام نشد', entries },
+          { status: 400 }
+        )
+      }
+
+      entries.push(...(result.data.entries || []))
     }
 
     return Response.json({
       sample: false,
       parts: parts.parts,
-      entries: result.data.entries || []
+      entries
     })
   } catch {
     return Response.json({ error: 'ارتباط با کاوه‌نگار برقرار نشد' }, { status: 502 })
