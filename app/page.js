@@ -38,7 +38,6 @@ export default function HomePage() {
   const [raw, setRaw] = useState('')
   const [message, setMessage] = useState('')
   const [sender, setSender] = useState('')
-  const [kavenegarCredit, setKavenegarCredit] = useState(null)
   const [busy, setBusy] = useState(false)
   const [compose, setCompose] = useState(false)
   const [confirm, setConfirm] = useState(false)
@@ -47,11 +46,15 @@ export default function HomePage() {
   const [fileName, setFileName] = useState('')
   const [entries, setEntries] = useState([])
   const [users, setUsers] = useState([])
+  const [requests, setRequests] = useState([])
+  const [pending, setPending] = useState([])
+  const [reviewBusy, setReviewBusy] = useState(0)
   const [grantName, setGrantName] = useState('')
   const [grantAmount, setGrantAmount] = useState('')
   const [grantBusy, setGrantBusy] = useState(false)
   const resetFile = useRef(null)
   const resultsBox = useRef(null)
+  const reviewBox = useRef(null)
 
   const parsed = useMemo(() => parsePhones(raw), [raw])
   const parts = useMemo(() => smsParts(message), [message])
@@ -74,8 +77,9 @@ export default function HomePage() {
   }, [])
 
   useEffect(() => {
-    if (!user || user.role !== 'superadmin') return
-    loadAdmin()
+    if (!user) return
+    loadRequests()
+    if (user.role === 'superadmin') loadAdmin()
   }, [user])
 
   useEffect(() => {
@@ -84,12 +88,17 @@ export default function HomePage() {
   }, [entries])
 
   async function loadAdmin() {
-    const [usersRes, accountRes] = await Promise.all([fetch('/api/admin/users'), fetch('/api/account')])
+    const [usersRes, pendingRes] = await Promise.all([fetch('/api/admin/users'), fetch('/api/admin/requests')])
     const usersData = await usersRes.json().catch(() => ({}))
-    const accountData = await accountRes.json().catch(() => ({}))
+    const pendingData = await pendingRes.json().catch(() => ({}))
     if (usersRes.ok) setUsers(usersData.users || [])
-    if (accountRes.ok) setKavenegarCredit(accountData.remaincredit)
-    else setKavenegarCredit(null)
+    if (pendingRes.ok) setPending(pendingData.requests || [])
+  }
+
+  async function loadRequests() {
+    const res = await fetch('/api/requests')
+    const data = await res.json().catch(() => ({}))
+    if (res.ok) setRequests(data.requests || [])
   }
 
   async function submitAuth(event) {
@@ -121,7 +130,8 @@ export default function HomePage() {
     await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {})
     setUser(null)
     setUsers([])
-    setKavenegarCredit(null)
+    setRequests([])
+    setPending([])
     setRaw('')
     setMessage('')
     setSender('')
@@ -220,20 +230,59 @@ export default function HomePage() {
         setUser((current) => (current ? { ...current, credit: data.credit } : current))
       }
       if (!res.ok) {
-        setError(`ارسال انجام نشد. ${data.error || ''}`.trim())
-        if (data.entries?.length) setEntries(data.entries)
+        setError(`ثبت درخواست انجام نشد. ${data.error || ''}`.trim())
         return
       }
-      setEntries(data.entries || [])
-      setNotice('پیامک‌ها به صف ارسال رفتند')
+      setNotice('درخواست ثبت شد و بعد از تایید سوپرادمین فرستاده می‌شود')
       setConfirm(false)
       setCompose(false)
+      await loadRequests()
       if (user?.role === 'superadmin') loadAdmin()
     } catch {
       setError('ارتباط برقرار نشد')
     } finally {
       setBusy(false)
     }
+  }
+
+  async function reviewRequest(id, action) {
+    setReviewBusy(id)
+    setError('')
+    setNotice('')
+    try {
+      const res = await fetch('/api/admin/requests', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, action })
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        setError(data.error || 'بررسی درخواست انجام نشد')
+        await loadAdmin()
+        reviewBox.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        return
+      }
+      setNotice(action === 'approve' ? 'درخواست تایید و ارسال شد' : 'درخواست رد شد و اعتبار برگشت')
+      if (data.entries?.length) setEntries(data.entries)
+      await loadAdmin()
+      await loadRequests()
+      const me = await fetch('/api/me')
+      const meData = await me.json().catch(() => ({}))
+      if (me.ok) setUser(meData.user)
+    } catch {
+      setError('ارتباط برقرار نشد')
+    } finally {
+      setReviewBusy(0)
+    }
+  }
+
+  function statusLabel(status) {
+    if (status === 'pending') return 'در انتظار تایید'
+    if (status === 'sending') return 'در حال ارسال'
+    if (status === 'sent') return 'ارسال شد'
+    if (status === 'rejected') return 'رد شد'
+    if (status === 'failed') return 'ارسال نشد'
+    return status
   }
 
   async function grantCredit(event) {
@@ -344,10 +393,56 @@ export default function HomePage() {
                 {notice}
               </Alert>
             )}
-            {error && !compose && !confirm && (
+            {error && !compose && !confirm && user.role !== 'superadmin' && (
               <Alert color="red" withCloseButton onClose={() => setError('')} mb="md">
                 {error}
               </Alert>
+            )}
+
+            {user.role === 'superadmin' && (
+              <section className="panel admin-panel review-panel" ref={reviewBox}>
+                <h2>در انتظار تایید</h2>
+                <p className="hint">پیام فقط بعد از تایید شما فرستاده می‌شود.</p>
+                {error && (
+                  <Alert color="red" withCloseButton onClose={() => setError('')} mt="sm">
+                    {error}
+                  </Alert>
+                )}
+                {pending.length === 0 ? (
+                  <p className="hint">درخواستی در انتظار نیست.</p>
+                ) : (
+                  <div className="review-list">
+                    {pending.map((item) => (
+                      <div className="review-card" key={item.id}>
+                        <div>
+                          <b>{item.username}</b>
+                          <p className="hint">
+                            {fa(item.recipientCount)} گیرنده، {fa(item.cost)} اعتبار
+                          </p>
+                          <p className="review-message">{item.message}</p>
+                          {item.error && <p className="review-error">{item.error}</p>}
+                        </div>
+                        <div className="review-actions">
+                          <Button
+                            className="btn-secondary"
+                            disabled={reviewBusy === item.id}
+                            onClick={() => reviewRequest(item.id, 'reject')}
+                          >
+                            رد
+                          </Button>
+                          <Button
+                            className="btn-primary"
+                            loading={reviewBusy === item.id}
+                            onClick={() => reviewRequest(item.id, 'approve')}
+                          >
+                            تایید و ارسال
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
             )}
 
             <div className="send-bar">
@@ -458,15 +553,37 @@ export default function HomePage() {
               </div>
             </section>
 
+            {requests.length > 0 && (
+              <section className="panel admin-panel">
+                <h2>درخواست‌های من</h2>
+                <p className="hint">ارسال بعد از تایید سوپرادمین انجام می‌شود.</p>
+                <Table className="results-table" mt="md" striped highlightOnHover>
+                  <Table.Thead>
+                    <Table.Tr>
+                      <Table.Th>پیام</Table.Th>
+                      <Table.Th>گیرنده</Table.Th>
+                      <Table.Th>وضعیت</Table.Th>
+                    </Table.Tr>
+                  </Table.Thead>
+                  <Table.Tbody>
+                    {requests.map((item) => (
+                      <Table.Tr key={item.id}>
+                        <Table.Td>{item.message}</Table.Td>
+                        <Table.Td>{fa(item.recipientCount)}</Table.Td>
+                        <Table.Td>{statusLabel(item.status)}</Table.Td>
+                      </Table.Tr>
+                    ))}
+                  </Table.Tbody>
+                </Table>
+              </section>
+            )}
+
             {user.role === 'superadmin' && (
               <section className="panel admin-panel">
                 <div className="admin-head">
                   <div>
                     <h2>کاربران</h2>
                     <p className="hint">اعتبار ارسال را به حساب‌ها بدهید.</p>
-                  </div>
-                  <div className="credit">
-                    مانده کاوه‌نگار {kavenegarCredit == null ? 'در دسترس نیست' : `${fa(kavenegarCredit)} ریال`}
                   </div>
                 </div>
 
@@ -543,14 +660,14 @@ export default function HomePage() {
           setConfirm(false)
           setError('')
         }}
-        title={confirm ? 'ارسال انجام شود؟' : 'ارسال گروهی'}
+        title={confirm ? 'درخواست ثبت شود؟' : 'ارسال گروهی'}
         centered
         size="lg"
       >
         {confirm ? (
           <Stack>
             <Text c="dimmed">
-              این پیام برای {fa(parsed.valid.length)} شماره فرستاده می‌شود و {fa(cost)} اعتبار کم می‌کند.
+              این پیام برای {fa(parsed.valid.length)} شماره ثبت می‌شود، {fa(cost)} اعتبار کم می‌کند و بعد از تایید سوپرادمین فرستاده می‌شود.
             </Text>
             {error && (
               <Alert color="red" withCloseButton onClose={() => setError('')}>
@@ -562,7 +679,7 @@ export default function HomePage() {
                 بازگشت
               </Button>
               <Button className="btn-primary" loading={busy} onClick={sendNow}>
-                بله، بفرست
+                ثبت درخواست
               </Button>
             </Group>
           </Stack>

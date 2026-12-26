@@ -222,6 +222,47 @@ body {
   margin-top: 16px;
 }
 
+.review-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.review-card {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px;
+}
+
+.review-message {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.7;
+}
+
+.review-error {
+  margin: 8px 0 0;
+  color: #fecaca;
+  font-size: 14px;
+}
+
+.review-panel {
+  margin-top: 0;
+  margin-bottom: 16px;
+}
+
+.review-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
 .admin-head {
   display: flex;
   align-items: flex-end;
@@ -339,9 +380,15 @@ body {
 
   .topbar,
   .admin-head,
-  .send-bar {
+  .send-bar,
+  .review-card {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .review-actions,
+  .review-actions button {
+    width: 100%;
   }
 
   .topbar-side,

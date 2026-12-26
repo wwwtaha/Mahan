@@ -1,33 +1,30 @@
 import { currentUser, json, unauthorized } from '../../../lib/auth'
+import { refundCredit } from '../../../lib/dispatch'
 import { sql } from '../../../lib/db'
-import { callKavenegar, hasApiKey } from '../../../lib/kavenegar'
 import { isMobile, normalizePhone, smsParts, toEnglishDigits } from '../../../lib/phones'
-
-const hits = new Map()
-
-function clientIp(req) {
-  return req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local'
-}
-
-function tooMany(ip) {
-  const now = Date.now()
-  const windowMs = 10 * 60 * 1000
-  const list = (hits.get(ip) || []).filter((time) => now - time < windowMs)
-  if (list.length >= 8) {
-    hits.set(ip, list)
-    return true
-  }
-  list.push(now)
-  hits.set(ip, list)
-  return false
-}
 
 export async function POST(req) {
   const user = await currentUser(req)
   if (!user) return unauthorized()
 
-  if (tooMany(`${user.id}:${clientIp(req)}`)) {
-    return json({ error: 'تعداد ارسال‌ها زیاد شده. کمی بعد دوباره امتحان کنید.' }, 429)
+  const recent = await sql(
+    `select count(*)::int as count
+     from send_requests
+     where user_id = $1 and created_at > now() - interval '10 minutes'`,
+    [user.id]
+  )
+  if (Number(recent[0]?.count || 0) >= 8) {
+    return json({ error: 'تعداد درخواست‌ها زیاد شده. کمی بعد دوباره امتحان کنید.' }, 429)
+  }
+
+  const pending = await sql(
+    `select count(*)::int as count
+     from send_requests
+     where user_id = $1 and status = 'pending'`,
+    [user.id]
+  )
+  if (Number(pending[0]?.count || 0) >= 5) {
+    return json({ error: 'چند درخواست هنوز منتظر تایید است' }, 429)
   }
 
   let body
@@ -73,14 +70,6 @@ export async function POST(req) {
   const parts = smsParts(message)
   const cost = parts.parts * phones.length
 
-  if (user.credit < cost) {
-    return json({ error: 'اعتبار شما برای این ارسال کافی نیست', credit: user.credit, cost }, 402)
-  }
-
-  if (!hasApiKey()) {
-    return json({ error: 'کلید کاوه‌نگار در دسترس نیست' }, 503)
-  }
-
   const reserved = await sql(
     `update users
      set credit = credit - $1
@@ -97,61 +86,22 @@ export async function POST(req) {
     )
   }
 
-  const chunks = []
-  for (let i = 0; i < phones.length; i += 200) {
-    chunks.push(phones.slice(i, i + 200))
-  }
-
   try {
-    const entries = []
-    for (const chunk of chunks) {
-      const result = await callKavenegar('sms/send.json', {
-        receptor: chunk.join(','),
-        message,
-        sender
-      })
-
-      const status = result.data?.return?.status
-      if (status !== 200) {
-        const spent = parts.parts * entries.length
-        const credit = await settleCredit(user.id, cost, spent)
-        return json(
-          { error: result.data?.return?.message || 'ارسال انجام نشد', entries, credit, cost: spent },
-          400
-        )
-      }
-
-      entries.push(...(result.data.entries || []))
-    }
-
-    const spent = parts.parts * entries.length
-    const credit = await settleCredit(user.id, cost, spent)
+    const rows = await sql(
+      `insert into send_requests
+        (user_id, message, sender, receptors, recipient_count, parts, cost, status)
+       values ($1, $2, $3, $4, $5, $6, $7, 'pending')
+       returning id, status, cost, recipient_count, parts`,
+      [user.id, message, sender, JSON.stringify(phones), phones.length, parts.parts, cost]
+    )
 
     return json({
-      parts: parts.parts,
-      cost: spent,
-      credit,
-      entries
+      request: rows[0],
+      credit: Number(reserved[0].credit),
+      cost
     })
   } catch {
-    const credit = await settleCredit(user.id, cost, 0)
-    return json({ error: 'ارتباط با کاوه‌نگار برقرار نشد', credit }, 502)
+    const credit = await refundCredit(user.id, cost)
+    return json({ error: 'ثبت درخواست انجام نشد', credit }, 500)
   }
-}
-
-async function settleCredit(userId, reserved, spent) {
-  const refund = Math.max(0, reserved - spent)
-  if (refund > 0) {
-    const rows = await sql(
-      `update users
-       set credit = credit + $1
-       where id = $2
-       returning credit`,
-      [refund, userId]
-    )
-    return Number(rows[0]?.credit || 0)
-  }
-
-  const current = await sql('select credit from users where id = $1', [userId])
-  return Number(current[0]?.credit || 0)
 }
