@@ -22,15 +22,14 @@ export async function POST(req) {
   const password = String(body.password || '')
 
   try {
-    if (await tooManyAttempts(`login:${username || 'unknown'}`, 8, 15)) {
-      return json({ error: 'تعداد درخواست‌ها زیاد شده. کمی بعد دوباره امتحان کنید.' }, 429)
-    }
-
     const rows = await sql('select id, username, role, credit, password_hash from users where username = $1', [username])
     const row = rows[0]
     const ok = row ? await verifyPassword(password, row.password_hash) : false
 
     if (!ok) {
+      if (await tooManyAttempts(`login:${username || 'unknown'}`, 8, 15)) {
+        return json({ error: 'تعداد درخواست‌ها زیاد شده. کمی بعد دوباره امتحان کنید.' }, 429)
+      }
       return json({ error: 'نام کاربری یا رمز درست نیست' }, 401)
     }
 
