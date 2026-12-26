@@ -12,35 +12,69 @@
 html,
 body {
   min-height: 100%;
-  background: var(--bg);
+  background: var(--bg) !important;
   color: var(--text);
 }
 
+.page-shell,
+.auth-shell {
+  min-height: 100vh;
+}
+
 .page-shell {
-  width: min(1120px, calc(100% - 24px));
+  width: min(1440px, calc(100% - 48px));
   margin: 0 auto;
-  padding: 20px 0 0;
+  padding: 28px 0 40px;
+}
+
+.auth-shell {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+}
+
+.auth-card {
+  width: min(420px, 100%);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 22px;
 }
 
 .topbar {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.topbar-side {
+  display: flex;
+  align-items: center;
   gap: 12px;
-  margin-bottom: 16px;
 }
 
 .credit {
   color: var(--muted);
   font-size: 14px;
-  white-space: nowrap;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
 }
 
 .layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.85fr);
-  gap: 16px;
-  align-items: start;
+  grid-template-columns: minmax(0, 1.2fr) minmax(320px, 0.8fr);
+  gap: 18px;
+  align-items: stretch;
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
 }
 
 .panel {
@@ -71,7 +105,6 @@ body {
 }
 
 .actions button,
-.dock-send,
 .mantine-Button-root {
   min-height: 42px;
 }
@@ -105,13 +138,13 @@ body {
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 14px;
-  max-height: 168px;
+  max-height: 220px;
   overflow: auto;
 }
 
 .phones-field textarea {
   min-height: 148px;
-  max-height: 196px;
+  max-height: 220px;
   overflow: auto;
 }
 
@@ -124,6 +157,9 @@ body {
 
 .preview-box {
   margin-top: 14px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
   background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: 14px;
@@ -131,52 +167,46 @@ body {
 }
 
 .phone-preview {
-  min-height: 72px;
+  flex: 1;
+  min-height: 120px;
   white-space: pre-wrap;
   word-break: break-word;
   line-height: 1.8;
 }
 
 .preview-sender {
-  margin-top: 10px;
+  margin-top: auto;
+  padding-top: 10px;
   color: var(--muted);
   font-size: 13px;
 }
 
-.dock-spacer {
-  height: 250px;
-}
-
-.send-dock {
-  position: fixed;
-  right: 12px;
-  left: 12px;
-  bottom: 12px;
-  z-index: 20;
-  width: min(1120px, calc(100% - 24px));
-  margin: 0 auto;
-}
-
-.dock-card {
-  background: #17171a;
-  border: 1px solid #34343a;
+.send-bar {
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 16px;
-  padding: 12px;
-  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.45);
+  padding: 16px 18px;
+}
+
+.send-open {
+  min-width: 160px;
 }
 
 .dock-meta {
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  margin-top: 8px;
   color: var(--muted);
   font-size: 13px;
 }
 
 .meter {
   height: 4px;
-  margin-top: 8px;
   border-radius: 99px;
   background: #2a2a2e;
   overflow: hidden;
@@ -188,20 +218,75 @@ body {
   background: #d4d4d8;
 }
 
-.dock-actions {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 10px;
-  align-items: end;
-  margin-top: 10px;
+.admin-panel {
+  margin-top: 16px;
 }
 
-.dock-send {
-  min-width: 148px;
+.review-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.review-card {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px;
+}
+
+.review-message {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.7;
+}
+
+.review-error {
+  margin: 8px 0 0;
+  color: #fecaca;
+  font-size: 14px;
+}
+
+.review-panel {
+  margin-top: 0;
+  margin-bottom: 16px;
+}
+
+.review-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.admin-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.grant-form {
+  display: grid;
+  grid-template-columns: minmax(200px, 280px) 140px max-content;
+  justify-content: start;
+  gap: 10px;
+  align-items: end;
+  margin-top: 16px;
+}
+
+.grant-form .mantine-InputWrapper-root,
+.grant-form .mantine-TextInput-root {
+  width: 100%;
 }
 
 .mantine-Input-input,
-.mantine-Textarea-input {
+.mantine-Textarea-input,
+.mantine-PasswordInput-input {
   background: #101012 !important;
   border-color: var(--line) !important;
   color: var(--text) !important;
@@ -258,24 +343,81 @@ body {
   margin-top: 16px;
 }
 
-@media (max-width: 900px) {
+@media (min-width: 1200px) {
+  .page-shell {
+    width: min(1440px, calc(100% - 64px));
+    padding-top: 32px;
+  }
+
+  .layout {
+    gap: 20px;
+  }
+
+  .panel {
+    padding: 22px;
+  }
+
+  .chips {
+    max-height: 280px;
+  }
+}
+
+@media (max-width: 1199px) {
+  .layout {
+    grid-template-columns: minmax(0, 1.1fr) minmax(280px, 0.9fr);
+  }
+}
+
+@media (max-width: 899px) {
+  .page-shell {
+    width: min(1440px, calc(100% - 28px));
+    padding-top: 18px;
+  }
+
   .layout {
     grid-template-columns: 1fr;
   }
 
-  .topbar {
-    align-items: flex-start;
+  .topbar,
+  .admin-head,
+  .send-bar,
+  .review-card {
+    align-items: stretch;
     flex-direction: column;
+  }
+
+  .review-actions,
+  .review-actions button {
+    width: 100%;
+  }
+
+  .topbar-side,
+  .credit {
+    align-items: flex-start;
+  }
+
+  .send-open {
+    width: 100%;
+  }
+
+  .grant-form {
+    grid-template-columns: 1fr;
+  }
+
+  .grant-form button {
+    width: 100%;
   }
 }
 
 @media (max-width: 640px) {
   .page-shell {
-    width: min(1120px, calc(100% - 16px));
+    width: min(1440px, calc(100% - 16px));
     padding-top: 14px;
   }
 
-  .panel {
+  .panel,
+  .send-bar,
+  .auth-card {
     padding: 14px;
   }
 
@@ -300,18 +442,6 @@ body {
   .phones-field textarea {
     min-height: 168px;
     max-height: 220px;
-  }
-
-  .dock-actions {
-    grid-template-columns: 1fr;
-  }
-
-  .dock-send {
-    width: 100%;
-  }
-
-  .dock-spacer {
-    height: 320px;
   }
 
   .results-table thead {
