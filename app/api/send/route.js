@@ -1,3 +1,5 @@
+import { currentUser, json, unauthorized } from '../../../lib/auth'
+import { sql } from '../../../lib/db'
 import { callKavenegar, hasApiKey } from '../../../lib/kavenegar'
 import { isMobile, normalizePhone, smsParts, toEnglishDigits } from '../../../lib/phones'
 
@@ -21,15 +23,18 @@ function tooMany(ip) {
 }
 
 export async function POST(req) {
-  if (tooMany(clientIp(req))) {
-    return Response.json({ error: 'تعداد ارسال‌ها زیاد شده. کمی بعد دوباره امتحان کنید.' }, { status: 429 })
+  const user = await currentUser(req)
+  if (!user) return unauthorized()
+
+  if (tooMany(`${user.id}:${clientIp(req)}`)) {
+    return json({ error: 'تعداد ارسال‌ها زیاد شده. کمی بعد دوباره امتحان کنید.' }, 429)
   }
 
   let body
   try {
     body = await req.json()
   } catch {
-    return Response.json({ error: 'درخواست نامعتبر است' }, { status: 400 })
+    return json({ error: 'درخواست نامعتبر است' }, 400)
   }
 
   const message = String(body.message || '').trim()
@@ -37,15 +42,15 @@ export async function POST(req) {
   const receptors = Array.isArray(body.receptors) ? body.receptors : []
 
   if (!message) {
-    return Response.json({ error: 'متن پیام خالی است' }, { status: 400 })
+    return json({ error: 'متن پیام خالی است' }, 400)
   }
 
   if (message.length > 1800) {
-    return Response.json({ error: 'متن پیام از حد مجاز بلندتر است' }, { status: 400 })
+    return json({ error: 'متن پیام از حد مجاز بلندتر است' }, 400)
   }
 
   if (sender && !/^\d{4,20}$/.test(sender)) {
-    return Response.json({ error: 'شماره خط فرستنده درست نیست' }, { status: 400 })
+    return json({ error: 'شماره خط فرستنده درست نیست' }, 400)
   }
 
   const phones = []
@@ -58,21 +63,43 @@ export async function POST(req) {
   }
 
   if (!phones.length) {
-    return Response.json({ error: 'حداقل یک شماره موبایل معتبر لازم است' }, { status: 400 })
+    return json({ error: 'حداقل یک شماره موبایل معتبر لازم است' }, 400)
   }
 
   if (phones.length > 1000) {
-    return Response.json({ error: 'در هر ارسال حداکثر ۱۰۰۰ شماره مجاز است' }, { status: 400 })
+    return json({ error: 'در هر ارسال حداکثر ۱۰۰۰ شماره مجاز است' }, 400)
   }
 
   const parts = smsParts(message)
-  const chunks = []
-  for (let i = 0; i < phones.length; i += 200) {
-    chunks.push(phones.slice(i, i + 200))
+  const cost = parts.parts * phones.length
+
+  if (user.credit < cost) {
+    return json({ error: 'اعتبار شما برای این ارسال کافی نیست', credit: user.credit, cost }, 402)
   }
 
   if (!hasApiKey()) {
-    return Response.json({ error: 'کلید کاوه‌نگار در دسترس نیست' }, { status: 503 })
+    return json({ error: 'کلید کاوه‌نگار در دسترس نیست' }, 503)
+  }
+
+  const reserved = await sql(
+    `update users
+     set credit = credit - $1
+     where id = $2 and credit >= $1
+     returning credit`,
+    [cost, user.id]
+  )
+
+  if (!reserved[0]) {
+    const current = await sql('select credit from users where id = $1', [user.id])
+    return json(
+      { error: 'اعتبار شما برای این ارسال کافی نیست', credit: Number(current[0]?.credit || 0), cost },
+      402
+    )
+  }
+
+  const chunks = []
+  for (let i = 0; i < phones.length; i += 200) {
+    chunks.push(phones.slice(i, i + 200))
   }
 
   try {
@@ -86,20 +113,45 @@ export async function POST(req) {
 
       const status = result.data?.return?.status
       if (status !== 200) {
-        return Response.json(
-          { error: result.data?.return?.message || 'ارسال انجام نشد', entries },
-          { status: 400 }
+        const spent = parts.parts * entries.length
+        const credit = await settleCredit(user.id, cost, spent)
+        return json(
+          { error: result.data?.return?.message || 'ارسال انجام نشد', entries, credit, cost: spent },
+          400
         )
       }
 
       entries.push(...(result.data.entries || []))
     }
 
-    return Response.json({
+    const spent = parts.parts * entries.length
+    const credit = await settleCredit(user.id, cost, spent)
+
+    return json({
       parts: parts.parts,
+      cost: spent,
+      credit,
       entries
     })
   } catch {
-    return Response.json({ error: 'ارتباط با کاوه‌نگار برقرار نشد' }, { status: 502 })
+    const credit = await settleCredit(user.id, cost, 0)
+    return json({ error: 'ارتباط با کاوه‌نگار برقرار نشد', credit }, 502)
   }
+}
+
+async function settleCredit(userId, reserved, spent) {
+  const refund = Math.max(0, reserved - spent)
+  if (refund > 0) {
+    const rows = await sql(
+      `update users
+       set credit = credit + $1
+       where id = $2
+       returning credit`,
+      [refund, userId]
+    )
+    return Number(rows[0]?.credit || 0)
+  }
+
+  const current = await sql('select credit from users where id = $1', [userId])
+  return Number(current[0]?.credit || 0)
 }

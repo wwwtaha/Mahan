@@ -1,5 +1,6 @@
 const nextConfig = {
-  reactStrictMode: true
+  reactStrictMode: true,
+  serverExternalPackages: ['@electric-sql/pglite']
 }
 
 export default nextConfig
