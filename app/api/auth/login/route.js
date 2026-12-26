@@ -21,18 +21,22 @@ export async function POST(req) {
   const username = normalizeUsername(body.username)
   const password = String(body.password || '')
 
-  if (await tooManyAttempts(`login:${username || 'unknown'}`, 8, 15)) {
-    return json({ error: 'تعداد درخواست‌ها زیاد شده. کمی بعد دوباره امتحان کنید.' }, 429)
+  try {
+    if (await tooManyAttempts(`login:${username || 'unknown'}`, 8, 15)) {
+      return json({ error: 'تعداد درخواست‌ها زیاد شده. کمی بعد دوباره امتحان کنید.' }, 429)
+    }
+
+    const rows = await sql('select id, username, role, credit, password_hash from users where username = $1', [username])
+    const row = rows[0]
+    const ok = row ? await verifyPassword(password, row.password_hash) : false
+
+    if (!ok) {
+      return json({ error: 'نام کاربری یا رمز درست نیست' }, 401)
+    }
+
+    const token = await createSession(row.id)
+    return json({ user: publicUser(row) }, 200, { 'set-cookie': sessionCookie(token, 30 * 24 * 60 * 60) })
+  } catch {
+    return json({ error: 'ورود انجام نشد. کمی بعد دوباره امتحان کنید.' }, 500)
   }
-
-  const rows = await sql('select id, username, role, credit, password_hash from users where username = $1', [username])
-  const row = rows[0]
-  const ok = row ? await verifyPassword(password, row.password_hash) : false
-
-  if (!ok) {
-    return json({ error: 'نام کاربری یا رمز درست نیست' }, 401)
-  }
-
-  const token = await createSession(row.id)
-  return json({ user: publicUser(row) }, 200, { 'set-cookie': sessionCookie(token, 30 * 24 * 60 * 60) })
 }

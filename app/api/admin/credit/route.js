@@ -3,6 +3,14 @@ import { sql } from '../../../../lib/db'
 import { toEnglishDigits } from '../../../../lib/phones'
 
 export async function POST(req) {
+  try {
+    return await grantCredit(req)
+  } catch {
+    return json({ error: 'دادن اعتبار انجام نشد' }, 500)
+  }
+}
+
+async function grantCredit(req) {
   const user = await currentUser(req)
   if (!user) return unauthorized()
   if (user.role !== 'superadmin') return forbidden()

@@ -69,7 +69,7 @@ export default function HomePage() {
   useEffect(() => {
     fetch('/api/me')
       .then(async (res) => {
-        const data = await res.json()
+        const data = await res.json().catch(() => ({}))
         if (res.ok) setUser(data.user)
       })
       .catch(() => {})
@@ -111,9 +111,13 @@ export default function HomePage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username, password })
       })
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        setError(data.error || 'ورود انجام نشد')
+        setError(
+          data.error === 'sign_in_required'
+            ? 'نشست پیش‌نمایش تمام شده. صفحه را دوباره باز کنید.'
+            : data.error || 'ورود انجام نشد'
+        )
         return
       }
       setUser(data.user)
@@ -225,7 +229,7 @@ export default function HomePage() {
           sender: sender.trim()
         })
       })
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
       if (typeof data.credit === 'number') {
         setUser((current) => (current ? { ...current, credit: data.credit } : current))
       }
@@ -255,7 +259,7 @@ export default function HomePage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id, action })
       })
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
       if (!res.ok) {
         setError(data.error || 'بررسی درخواست انجام نشد')
         await loadAdmin()
@@ -296,7 +300,7 @@ export default function HomePage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username: grantName, amount: grantAmount })
       })
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
       if (!res.ok) {
         setError(data.error || 'دادن اعتبار انجام نشد')
         return

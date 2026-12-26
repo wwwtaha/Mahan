@@ -4,6 +4,14 @@ import { sql } from '../../../lib/db'
 import { isMobile, normalizePhone, smsParts, toEnglishDigits } from '../../../lib/phones'
 
 export async function POST(req) {
+  try {
+    return await submitSend(req)
+  } catch {
+    return json({ error: 'ثبت درخواست انجام نشد' }, 500)
+  }
+}
+
+async function submitSend(req) {
   const user = await currentUser(req)
   if (!user) return unauthorized()
 

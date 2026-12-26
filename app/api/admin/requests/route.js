@@ -3,6 +3,14 @@ import { dispatchRequest, refundCredit } from '../../../../lib/dispatch'
 import { sql } from '../../../../lib/db'
 
 export async function GET(req) {
+  try {
+    return await listPending(req)
+  } catch {
+    return json({ error: 'خواندن درخواست‌ها انجام نشد' }, 500)
+  }
+}
+
+async function listPending(req) {
   const user = await currentUser(req)
   if (!user) return unauthorized()
   if (user.role !== 'superadmin') return forbidden()
@@ -36,6 +44,14 @@ export async function GET(req) {
 }
 
 export async function POST(req) {
+  try {
+    return await reviewPending(req)
+  } catch {
+    return json({ error: 'بررسی درخواست انجام نشد' }, 500)
+  }
+}
+
+async function reviewPending(req) {
   const user = await currentUser(req)
   if (!user) return unauthorized()
   if (user.role !== 'superadmin') return forbidden()
